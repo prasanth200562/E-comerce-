@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Full Product List - Show Details Button</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f4f4f4;
+    }
+    h1 {
+      text-align: center;
+    }
+    #search {
+      display: block;
+      margin: 20px auto;
+      padding: 10px;
+      width: 300px;
+      font-size: 16px;
+    }
+    #products {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 15px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      transition: 0.3s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .card img {
+      max-width: 100%;
+      height: 180px;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+    .card h3 {
+      margin: 10px 0 5px;
+      text-align: center;
+    }
+    .card p {
+      font-size: 14px;
+      color: #333;
+      text-align: center;
+    }
+    .card .price {
+      color: green;
+      font-weight: bold;
+    }
+    .card button {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border: none;
+      background: #007bff;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .card button:hover {
+      background: #0056b3;
+    }
+    .pagination {
+      text-align: center;
+      margin: 20px;
+    }
+    .pagination button {
+      padding: 10px 15px;
+      margin: 5px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .pagination button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .no-results {
+      text-align: center;
+      font-size: 18px;
+      color: gray;
+    }
+    /* Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0; top: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.6);
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-content {
+      background: #fff;
+      padding: 20px;
+      border-radius: 10px;
+      max-width: 400px;
+      width: 90%;
+    }
+    .modal-content h2 {
+      margin-top: 0;
+    }
+    .close-btn {
+      float: right;
+      cursor: pointer;
+      font-size: 20px;
+      color: red;
+    }
+  </style>
+</head>
+<body>
+  <h1>Product Catalog</h1>
+  <input type="text" id="search" placeholder="Search products..." />
+  <div id="products"></div>
+
+  <div class="pagination">
+    <button id="prevBtn">Prev</button>
+    <button id="nextBtn">Next</button>
+  </div>
+
+  <!-- Modal -->
+  <div id="productModal" class="modal">
+    <div class="modal-content">
+      <span class="close-btn" onclick="closeModal()">&times;</span>
+      <div id="modalDetails"></div>
+    </div>
+  </div>
+
+  <script>
+    const searchInput = document.getElementById("search");
+    const productsDiv = document.getElementById("products");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const modal = document.getElementById("productModal");
+    const modalDetails = document.getElementById("modalDetails");
+
+    let currentPage = 0;
+    let allProducts = [];
+    const limit = 30;
+
+    function fetchProducts(skip = 0) {
+      fetch(`https://dummyjson.com/products?limit=${limit}&skip=${skip}`)
+        .then(res => res.json())
+        .then(data => {
+          allProducts = data.products;
+          displayProducts(allProducts);
+          updatePagination(data.total, skip);
+        });
+    }
+
+    function displayProducts(products) {
+      productsDiv.innerHTML = "";
+      if (products.length === 0) {
+        productsDiv.innerHTML = "<div class='no-results'>No products found</div>";
+        return;
+      }
+      products.forEach(product => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <img src="${product.thumbnail}" alt="${product.title}" />
+          <h3>${product.title}</h3>
+          <p class="price">₹${product.price}</p>
+          <p>⭐ ${product.rating} / 5</p>
+          <p>${product.description.substring(0, 60)}...</p>
+          <button onclick='showDetails(${JSON.stringify(product).replace(/'/g, "\\'")})'>Show Details</button>
+        `;
+        productsDiv.appendChild(card);
+      });
+    }
+
+    function showDetails(product) {
+      modalDetails.innerHTML = `
+        <h2>${product.title}</h2>
+        <img src="${product.thumbnail}" alt="${product.title}" style="max-width:100%;border-radius:8px;"/>
+        <p><strong>Price:</strong> ₹${product.price}</p>
+        <p><strong>Rating:</strong> ${product.rating} / 5</p>
+        <p>${product.description}</p>
+      `;
+      modal.style.display = "flex";
+    }
+
+    function closeModal() {
+      modal.style.display = "none";
+    }
+
+    // Search filter
+    searchInput.addEventListener("input", () => {
+      const keyword = searchInput.value.toLowerCase();
+      const filtered = allProducts.filter(p => p.title.toLowerCase().includes(keyword));
+      displayProducts(filtered);
+    });
+
+    // Pagination controls
+    prevBtn.addEventListener("click", () => {
+      if (currentPage > 0) {
+        currentPage -= limit;
+        fetchProducts(currentPage);
+      }
+    });
+    nextBtn.addEventListener("click", () => {
+      currentPage += limit;
+      fetchProducts(currentPage);
+    });
+
+    function updatePagination(total, skip) {
+      prevBtn.disabled = skip === 0;
+      nextBtn.disabled = skip + limit >= total;
+    }
+
+    // Load initial products
+    fetchProducts();
+  </script>
+</body>
+</html>
